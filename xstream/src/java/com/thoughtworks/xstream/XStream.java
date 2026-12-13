@@ -806,6 +806,10 @@ public class XStream {
 
         // common CVEs blacklist https://x-stream.github.io/security.html#workaround
         registerConverter(new Converter() {
+            private final Class channelType = JVM.loadClassForName("java.nio.channels.Channel");
+            private final Class dataSourceType = JVM.loadClassForName("javax.activation.DataSource");
+            private final Class baseRowSetType = JVM.loadClassForName("javax.sql.rowset.BaseRowSet");
+
             public boolean canConvert(Class type) {
                 return type != null
                 && (type == java.lang.ProcessBuilder.class
@@ -814,27 +818,36 @@ public class XStream {
                     || type.getName().equals("sun.awt.datatransfer.DataTransferer$IndexOrderComparator")
                     || type.getName().equals("com.sun.corba.se.impl.activation.ServerTableEntry")
                     || type.getName().equals("com.sun.tools.javac.processing.JavacProcessingEnvironment$NameProcessIterator")
+                    || type.getName().equals("sun.swing.SwingLazyValue")
                     || type.getName().matches("javafx\\.collections\\.ObservableList\\$.*")
                     || type.getName().matches(".*\\$ServiceNameIterator")
                     || type.getName().matches(".*\\$GetterSetterReflection")
+                    || type.getName().matches(".*\\$PrivilegedGetter")
                     || type.getName().matches(".*\\$LazyIterator")
+                    || type.getName().matches(".*\\.Lazy(?:Search)?Enumeration.*")
                     || type.getName().matches(".*\\$ProxyLazyValue")
                     || type.getName().matches(".*\\.bcel\\..*\\.util\\.ClassLoader")
                     || type.getName().matches(".*\\.ws\\.client\\.sei\\..*")
                     || type.getName().matches("com\\.sun\\.jndi\\..*Enumerat(?:ion|or)")
-                    || type.getName().endsWith(".$URLData")
+                    // exceptions stay allowed like the upstream allowTypeHierarchy(Exception.class)
+                    || (type.getName().matches("(?:java|sun)\\.rmi\\..*") && !Exception.class.isAssignableFrom(type))
+                    || type.getName().matches(".*\\$URLData")
                     || type.getName().endsWith(".xsltc.trax.TemplatesImpl")
                     || type.getName().startsWith("sun.reflect.")
                     || type.getName().startsWith("sun.tracing.")
                     || type.getName().startsWith("com.sun.corba.")
                     || java.io.InputStream.class.isAssignableFrom(type)
-                    || "java.nio.channels.Channel".equals(type.getName())
-                    || "javax.activation.DataSource".equals(type.getName())
-                    || "javax.sql.rowset.BaseRowSet".equals(type.getName())
+                    || isTypeOf(channelType, type)
+                    || isTypeOf(dataSourceType, type)
+                    || isTypeOf(baseRowSetType, type)
                     // the following are sudble changes from generic workarounds
                     || Void.class == type || void.class == type  // CVE-2017-7957
                     || type.getName().equals("jdk.nashorn.internal.objects.NativeString") || type.getName().startsWith("javax.crypto.") || type.getName().endsWith("$LazyIterator") || type.getName().endsWith(".ReadAllStream$FileStream")  // CVE-2020-26258
                     );
+            }
+
+            private boolean isTypeOf(Class hierarchy, Class type) {
+                return hierarchy != null && hierarchy.isAssignableFrom(type);
             }
 
             public Object unmarshal(HierarchicalStreamReader reader, UnmarshallingContext context) {
